@@ -8,7 +8,7 @@ main{padding:12px 12px 130px}
 input,select,button{font:inherit;box-sizing:border-box;padding:10px;border:1px solid #9fb0bd;border-radius:6px;width:100%;margin-top:3px;background:#fff;color:#14202b}
 button{background:#14324a;color:#fff;margin-top:10px}button.alt{background:#fff;color:#14324a}
 label{display:block;margin-top:8px}
-nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#9fb0bd}
+nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#9fb0bd}
 nav button{margin:0;border:0;border-radius:0;background:#fff;color:#14324a}nav button.on{background:#14324a;color:#fff}
 .row{background:#fff;border-bottom:1px solid #ccd6de;padding:10px}
 .big{font-size:18px;font-weight:700;margin:10px 0}canvas{width:100%;background:#fff}
@@ -21,6 +21,7 @@ nav button{font-size:14px;padding:12px 2px}nav button.on{background:#0d47a1}
 .hero span{display:block}.hero b{font-size:34px}.hero div{display:flex;gap:10px}.hero p{flex:1;margin:10px 0 0;background:#ffffff26;border-radius:10px;padding:8px}.hero strong{display:block;font-size:18px}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}.tiles button{margin:0;background:#fff;color:#14202b;border:0;box-shadow:0 2px 6px #0002;font-size:14px}.tiles i{display:block;font-size:30px;font-style:normal}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .card{margin:0;min-width:0}.two b{font-size:19px;overflow-wrap:anywhere}
+@media print{nav,header,button,label{display:none!important}}
 </style></head><body>
 <header>মেসার্স সিফা ট্রেডার্স</header><main id="m">লোড হচ্ছে…</main><nav id="n" hidden></nav>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -39,10 +40,10 @@ firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore();
 db.enablePersistence().catch(()=>{});
 let col,D=[],tab='sum',edit=null,unsub;
-const T={sum:'ড্যাশবোর্ড',buy:'কেনা',sale:'বিক্রি',money:'টাকা/সাবেক',exp:'খরচ',party:'পার্টি খাতা'};
+const T={sum:'ড্যাশবোর্ড',buy:'কেনা',sale:'বিক্রি',money:'টাকা/সাবেক',exp:'খরচ',party:'পার্টি খাতা',rep:'রিপোর্ট'};
 const F={
- buy:[['party','যার থেকে কিনলাম'],['item','মালের নাম'],['kg','কেজি (বা লিখুন: ১ টন)',1],['rate','কেজি প্রতি দর',1],['car','গাড়ি ভাড়া',1],['load','লোডিং',1],['labour','লেবার',1],['food','নাস্তা',1],['other','অন্যান্য',1],['paid','আজ দিলাম',1]],
- sale:[['party','ক্রেতার নাম'],['addr','ঠিকানা'],['item','মালের নাম'],['kg','কেজি (বা লিখুন: ১ টন)',1],['rate','কেজি প্রতি দর',1],['ton','টন প্রতি লেবার',1],['labour','লেবার (খালি রাখলে অটো)',1],['paid','আজ জমা',1]],
+ buy:[['party','যার থেকে কিনলাম'],['item','মালের নাম'],['lot','কার / কোন কোম্পানির মাল (চালান)'],['kg','কেজি (বা লিখুন: ১ টন)',1],['rate','কেজি প্রতি দর',1],['car','গাড়ি ভাড়া',1],['load','লোডিং',1],['labour','লেবার',1],['food','নাস্তা',1],['other','অন্যান্য',1],['paid','আজ দিলাম',1]],
+ sale:[['party','ক্রেতার নাম'],['addr','ঠিকানা'],['item','মালের নাম'],['lot','কার / কোন কোম্পানির মাল (চালান)'],['kg','কেজি (বা লিখুন: ১ টন)',1],['rate','কেজি প্রতি দর',1],['ton','টন প্রতি লেবার',1],['labour','লেবার (খালি রাখলে অটো)',1],['paid','আজ জমা',1]],
  money:[['party','পার্টির নাম'],['kind','ধরন',['ক্রেতা জমা দিল','সরবরাহকারীকে দিলাম','ক্রেতার সাবেক বাকি','সরবরাহকারীর সাবেক পাওনা','মূলধন দিলাম','মূলধন তুললাম']],['amt','টাকা',1],['note','নোট (নগদ/বিকাশ/ব্যাংক)']],
  exp:[['note','কিসের খরচ'],['amt','টাকা',1]]};
 const goods=e=>Math.floor(e.kg*e.rate);
@@ -55,7 +56,7 @@ const sorted=()=>[...D].sort((a,b)=>(a.date+a.at).localeCompare(b.date+b.at));
 function eff(e){if(e.t=='sale')return{c:total(e)-e.paid,s:0};if(e.t=='buy')return{c:0,s:goods(e)-e.paid};
  if(e.t=='money'){const a=e.amt,k=F.money[1][2].indexOf(e.kind);return{c:[-a,0,a,0][k]||0,s:[0,-a,0,a][k]||0}}return{c:0,s:0}}
 const bal=list=>list.reduce((r,e)=>{const x=eff(e);r.c+=x.c;r.s+=x.s;return r},{c:0,s:0});
-const row=e=>`<div class="row">${esc(e.date)} · ${T[e.t]} · ${esc(e.party||e.note)}<br>${e.kg?esc(e.item)+' '+kg(e.kg)+' কেজি × '+kg(e.rate)+' = '+tk(goods(e)):tk(e.amt)+' '+esc(e.kind||'')}
+const row=e=>`<div class="row">${esc(e.date)} · ${T[e.t]} · ${esc(e.party||e.note)}<br>${e.kg?esc(e.item)+(e.lot?' ['+esc(e.lot)+']':'')+' '+kg(e.kg)+' কেজি × '+kg(e.rate)+' = '+tk(goods(e)):tk(e.amt)+' '+esc(e.kind||'')}
 <button class="alt" onclick="go('${e.t}','${e.id}')">সংশোধন</button>${e.t=='sale'?`<button class="alt" onclick="memo('${e.id}')">মেমো</button>`:''}<button class="alt" onclick="del('${e.id}')">মুছুন</button></div>`;
 function go(t,id){tab=t;edit=id||null;render();scrollTo(0,0)}
 function del(id){const b=document.createElement('button');b.textContent='নিশ্চিত? আবার চাপুন';b.onclick=()=>col.doc(id).delete();event.target.replaceWith(b)}
@@ -64,11 +65,12 @@ function render(){
  if(F[tab]){const old=D.find(e=>e.id==edit)||{};
   const names=[...new Set(D.map(e=>e.party).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('');
   m.innerHTML=(tab=='money'?`<label>ভয়েসে বলুন (কিবোর্ডের মাইক)<input id="v" placeholder="আমজাদ ভাই সাবেক ৫০ হাজার"></label><button class="alt" onclick="voice()">ঘর পূরণ করুন</button>`:'')+
-  `<datalist id="pl">${names}</datalist><label>তারিখ<input id="date" type="date" value="${old.date||today()}"></label>`+
-  F[tab].map(([k,l,x])=>`<label>${l}${Array.isArray(x)?`<select id="${k}">${x.map(o=>`<option ${o==old[k]?'selected':''}>${o}</option>`).join('')}</select>`:`<input id="${k}" ${x&&k!='kg'?'inputmode="decimal"':''} ${k=='party'?'list="pl"':''} value="${esc(old[k]||'')}">`}</label>`).join('')+
+  `<datalist id="pl">${names}</datalist><datalist id="ll">${[...new Set(D.map(e=>e.lot).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist><label>তারিখ<input id="date" type="date" value="${old.date||today()}"></label>`+
+  F[tab].map(([k,l,x])=>`<label>${l}${Array.isArray(x)?`<select id="${k}">${x.map(o=>`<option ${o==old[k]?'selected':''}>${o}</option>`).join('')}</select>`:`<input id="${k}" ${x&&k!='kg'?'inputmode="decimal"':''} ${k=='party'?'list="pl"':''} ${k=='lot'?'list="ll"':''} value="${esc(old[k]||'')}">`}</label>`).join('')+
   (tab=='buy'?`<div id="xt"></div><button type="button" class="alt" onclick="addX();mics()">+ আরও খরচ যোগ করুন</button>`:'')+`<div class="big" id="live"></div><button onclick="save()">${edit?'সংশোধন সেভ করুন':'সেভ করুন'}</button>`+sorted().reverse().filter(e=>e.t==tab).slice(0,30).map(row).join('');
   if(tab=='buy')(edit?(old.extras||[]):[{n:'মাল বাছুনি'},{n:'স্কেল খরচ'},{n:'বকশিস'}]).forEach(x=>addX(x.n,x.a));
   m.oninput=live;live();mics();
+ }else if(tab=='rep'){report();
  }else if(tab=='party'){m.oninput=null;
   const names=[...new Set(D.map(e=>e.party).filter(Boolean))].sort();
   m.innerHTML=`<select id="who"><option value="">পার্টি বাছুন</option>${names.map(n=>`<option>${esc(n)}</option>`).join('')}</select><div id="h"></div>`;
@@ -89,6 +91,23 @@ function mics(){const R=window.SpeechRecognition||window.webkitSpeechRecognition
  m.querySelectorAll('input:not([type=date])').forEach(i=>{if(i.dataset.mic)return;i.dataset.mic=1;const b=document.createElement('button');b.type='button';b.className='alt';b.textContent='🎤 বলুন';b.style.marginTop='3px';
  b.onclick=e=>{e.preventDefault();const s=new R();s.lang='bn-BD';b.textContent='শুনছি…';s.onresult=v=>{i.value=v.results[0][0].transcript;i.dispatchEvent(new Event('input',{bubbles:true}))};
  s.onend=()=>b.textContent='🎤 বলুন';s.onerror=()=>alert('শোনা যায়নি, আবার চেষ্টা করুন');s.start()};i.after(b)})}
+function report(){m.oninput=null;
+ m.innerHTML=`<label>তারিখ থেকে<input type="date" id="from"></label><label>তারিখ পর্যন্ত<input type="date" id="to" value="${today()}"></label><button class="alt" onclick="period(1)">এই মাস</button><button class="alt" onclick="period(4)">গত ৪ মাস</button><button class="alt" onclick="period(0)">শুরু থেকে সব</button><div id="rp"></div><button onclick="print()">PDF / প্রিন্ট</button>`;
+ $('from').onchange=$('to').onchange=show;period(1)}
+function period(n){const [y,mo]=today().split('-').map(Number);$('to').value=today();$('from').value=n?new Date(Date.UTC(y,mo-n,1)).toISOString().slice(0,10):'';show()}
+function show(){const f=$('from').value,t=$('to').value||today(),all=sorted().filter(e=>e.date<=t),l=all.filter(e=>e.date>=f);
+ const amt=x=>x.t=='buy'?cost(x):goods(x),sum=(a,fn)=>a.reduce((n,x)=>n+fn(x),0),line=(a,b)=>`<div class="row">${a}<br><b>${b}</b></div>`;
+ const buys=l.filter(e=>e.t=='buy'),sales=l.filter(e=>e.t=='sale'),exps=l.filter(e=>e.t=='exp');
+ let left=0,hist='';[...new Set(all.filter(e=>e.item).map(e=>e.item))].forEach(n=>{let q=0,bq=0,bv=0,rows='';
+  all.filter(e=>e.item==n&&(e.t=='buy'||e.t=='sale')).forEach(e=>{const inn=e.t=='buy';q+=inn?e.kg:-e.kg;if(inn){bq+=e.kg;bv+=cost(e)}
+   if(e.date>=f)rows+=`<div class="row">${e.date} · ${inn?'ঢুকল':'বের হলো'} ${kg(e.kg)} কেজি · ${esc(e.party)}<br>৳ ${tk(amt(e))} · ঘরে রইল ${kg(q)} কেজি</div>`});
+  const v=bq?bv/bq*q:0;left+=v;hist+=`<div class="big">${esc(n)}: ${ton(q)} আছে (৳ ${tk(v)})</div>`+rows});
+ const who=(a,title)=>{const P={};a.forEach(e=>{const x=P[e.party]??={q:0,v:0};x.q+=e.kg;x.v+=goods(e)});return `<div class="big">${title}</div>`+Object.entries(P).map(([n,x])=>line(esc(n),ton(x.q)+' · ৳ '+tk(x.v))).join('')};
+ $('rp').innerHTML=line('মোট কেনা (খরচসহ)',ton(sum(buys,e=>e.kg))+' · ৳ '+tk(sum(buys,cost)))+line('মোট বিক্রি (মালের দাম)',ton(sum(sales,e=>e.kg))+' · ৳ '+tk(sum(sales,goods)))+line('ঘরে আছে ('+t+' পর্যন্ত)','৳ '+tk(left))+line('অন্য খরচ','৳ '+tk(sum(exps,e=>e.amt)))+
+  who(buys,'যাদের থেকে কিনলাম')+who(sales,'যাদের কাছে বেচলাম')+'<div class="big">খরচের হিসাব</div>'+exps.map(e=>line(e.date+' · '+esc(e.note),'৳ '+tk(e.amt))).join('')+'<div class="big">কার মাল/চালান অনুযায়ী লাভ-লস (শুরু থেকে)</div>'+lots(all)+'<div class="big">মালের হিস্ট্রি</div>'+hist}
+function lots(all){const L={};all.filter(e=>e.lot&&(e.t=='buy'||e.t=='sale')).forEach(e=>{const x=L[e.lot]??={bq:0,bv:0,sq:0,sv:0};if(e.t=='buy'){x.bq+=e.kg;x.bv+=cost(e)}else{x.sq+=e.kg;x.sv+=goods(e)}});
+ return Object.entries(L).map(([n,x])=>{const h=`<div class="row"><b>${esc(n)}</b><br>`;if(!x.bq)return h+'এই নামে কেনা নেই, বানান মিলিয়ে দেখুন</div>';
+  const c=x.bv/x.bq,p=x.sv-c*x.sq;return h+`কেনা ${ton(x.bq)} · ৳ ${tk(x.bv)}<br>বিক্রি ${ton(x.sq)} · ৳ ${tk(x.sv)}<br>ঘরে আছে ${ton(x.bq-x.sq)} · ৳ ${tk(c*(x.bq-x.sq))}<br><b style="color:${p<0?'#c62828':'#2e7d32'}">${p<0?'লস':'লাভ'} ৳ ${tk(Math.abs(p))}</b></div>`}).join('')||'<div class="row">এখনো কোনো চালানের নাম দেওয়া হয়নি</div>'}
 function summary(){m.oninput=null;const S={};let profit=0,exp=0;
  sorted().forEach(e=>{if(e.t=='buy'){const x=S[e.item]??={q:0,v:0};x.q+=e.kg;x.v+=cost(e)}if(e.t=='exp')exp+=e.amt});
  D.filter(e=>e.t=='sale').forEach(e=>{const x=S[e.item]??={q:0,v:0};x.out=(x.out||0)+e.kg;profit+=goods(e)-(x.q?x.v/x.q:0)*e.kg});
@@ -99,9 +118,9 @@ function summary(){m.oninput=null;const S={};let profit=0,exp=0;
  const stock=Object.values(S).reduce((a,x)=>a+(x.q?x.v/x.q*(x.q-(x.out||0)):0),0),due=B.reduce((a,b)=>a+b.c,0),owe=B.reduce((a,b)=>a+b.s,0);
  const card=(l,v,c)=>`<div class="card" style="border-color:${c}"><span>${l}</span><b style="color:${c}">৳ ${tk(v)}</b></div>`;
  const tile=(k,i)=>`<button onclick="go('${k}')"><i>${i}</i>${T[k]}</button>`,qty=Object.values(S).reduce((a,x)=>a+x.q-(x.out||0),0);
- m.innerHTML=`<div class="hero"><span>ব্যবসার মোট সম্পদ</span><b>৳ ${tk(cash+stock+due-owe)}</b><div><p>মূলধন<strong>৳ ${tk(cap)}</strong></p><p>${profit-exp<0?'নিট লস':'নিট লাভ'}<strong>৳ ${tk(profit-exp)}</strong></p></div></div>
- <div class="tiles">${tile('buy','🛒')}${tile('sale','🧾')}${tile('money','💵')}${tile('exp','💸')}${tile('party','📒')}<button onclick="$('stk').scrollIntoView()"><i>📦</i>স্টক</button></div><div class="two">`+
- card('হাতে টাকা',cash,'#00838f')+card('স্টকের দাম',stock,'#ef6c00')+card('পাবো',due,'#2e7d32')+card('দেনা',owe,'#c62828')+card('অন্য খরচ',exp,'#6d4c41')+
+ m.innerHTML=`<div class="hero"><span>${profit-exp<0?'নিট লস':'নিট লাভ'}</span><b>৳ ${tk(profit-exp)}</b></div>
+ <div class="tiles">${tile('buy','🛒')}${tile('sale','🧾')}${tile('money','💵')}${tile('exp','💸')}${tile('party','📒')}${tile('rep','📊')}<button onclick="$('stk').scrollIntoView()"><i>📦</i>স্টক</button></div><div class="two">`+
+ card('স্টকের দাম',stock,'#ef6c00')+card('পাবো',due,'#2e7d32')+card('দেনা',owe,'#c62828')+card('অন্য খরচ',exp,'#6d4c41')+
  `<div class="card" style="border-color:#3949ab"><span>স্টক</span><b style="color:#3949ab">${ton(qty)}</b></div></div><div class="big" id="stk">স্টক</div>`+
 
  Object.entries(S).map(([n,x])=>`<div class="row">${esc(n)}: ${kg(x.q-(x.out||0))} কেজি = ${ton(x.q-(x.out||0))} (গড় কেনা ${x.q?(x.v/x.q).toFixed(2):0})</div>`).join('')+
