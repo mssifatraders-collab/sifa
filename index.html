@@ -63,7 +63,7 @@ let col,D=[],tab='sum',edit=null,unsub;
 const T={sum:'ড্যাশবোর্ড',buy:'কেনা',sale:'বিক্রি',money:'টাকা/সাবেক',exp:'খরচ',ret:'ফেরত',party:'পার্টি খাতা',rep:'রিপোর্ট'};
 const F={
  buy:[['party','যার থেকে কিনলাম'],['item','মালের নাম'],['lot','কার / কোন কোম্পানির মাল (চালান)'],['kg','কেজি (বা লিখুন: ১ টন)',1],['rate','কেজি প্রতি দর',1],['car','গাড়ি ভাড়া',1],['load','লোডিং',1],['labour','লেবার',1],['food','নাস্তা',1],['other','অন্যান্য',1],['paid','আজ দিলাম',1]],
- sale:[['party','ক্রেতার নাম'],['addr','ঠিকানা'],['item','মালের নাম'],['lot','কার / কোন কোম্পানির মাল (চালান)'],['kg','কেজি (বা লিখুন: ১ টন)',1],['rate','কেজি প্রতি দর',1],['ton','টন প্রতি লেবার',1],['labour','লেবার (খালি রাখলে অটো)',1],['paid','আজ জমা',1]],
+ sale:[['party','ক্রেতার নাম'],['addr','ঠিকানা'],['item','মালের নাম'],['lot','কার / কোন কোম্পানির মাল (চালান)'],['kg','কেজি (বা লিখুন: ১ টন)',1],['rate','কেজি প্রতি দর',1],['ton','টন প্রতি লেবার',1],['labour','লেবার (খালি রাখলে অটো)',1],['old','সাবেক বাকি (শুধু প্রথমবার, না থাকলে খালি)',1],['paid','আজ জমা',1]],
  ret:[['kind','ধরন',['ক্রেতা মাল ফেরত দিল','আমি মাল ফেরত দিলাম']],['party','পার্টির নাম'],['item','মালের নাম'],['lot','কার / কোন কোম্পানির মাল (চালান)'],['kg','ফেরত কেজি',1],['rate','যে দরে কেনা-বেচা হয়েছিল',1],['paid','নগদ টাকা ফেরত (থাকলে)',1]],
  money:[['party','পার্টির নাম'],['kind','ধরন',['ক্রেতা জমা দিল','সরবরাহকারীকে দিলাম','ক্রেতার সাবেক বাকি','সরবরাহকারীর সাবেক পাওনা','মূলধন দিলাম','মূলধন তুললাম']],['amt','টাকা',1],['note','নোট (নগদ/বিকাশ/ব্যাংক)']],
  exp:[['note','কিসের খরচ'],['amt','টাকা',1]]};
@@ -78,14 +78,15 @@ const sorted=()=>[...D].sort((a,b)=>(a.date+a.at).localeCompare(b.date+b.at));
 const back=e=>e.t=='ret'&&e.kind=='ক্রেতা মাল ফেরত দিল',sent=e=>e.t=='ret'&&!back(e);
 function eff(e){if(back(e))return{c:e.paid-goods(e),s:0};if(sent(e))return{c:0,s:e.paid-goods(e)};if(e.t=='sale')return{c:total(e)-e.paid,s:0};if(e.t=='buy')return{c:0,s:goods(e)-e.paid};
  if(e.t=='money'){const a=e.amt,k=F.money[1][2].indexOf(e.kind);return{c:[-a,0,a,0][k]||0,s:[0,-a,0,a][k]||0}}return{c:0,s:0}}
-const bal=list=>list.reduce((r,e)=>{const x=eff(e);r.c+=x.c;r.s+=x.s;return r},{c:0,s:0});
+function bal(list){const o={};D.forEach(e=>{if(e.t!='money')return;const k=F.money[1][2].indexOf(e.kind);if(k==2||k==3){const n=k+e.party;if(!o[n]||e.date>o[n])o[n]=e.date}});
+ return list.reduce((r,e)=>{const x=eff(e);if(!(e.date<o['2'+e.party]))r.c+=x.c;if(!(e.date<o['3'+e.party]))r.s+=x.s;return r},{c:0,s:0})}
 function bill(e){const L=[['মালের দাম',goods(e)],['গাড়ি ভাড়া',e.car],['লোডিং',e.load],['লেবার',e.labour],['নাস্তা',e.food],['অন্যান্য',e.other],...(e.extras||[]).map(x=>[x.n,x.a])].filter(x=>x[1]),
  line=(n,v,b='')=>`<tr style="${b}"><td>${esc(n)}</td><td style="text-align:right">৳ ${tk(v)}</td></tr>`;
  return `<table style="width:100%;border-collapse:collapse;margin-top:6px">${L.map(x=>line(x[0],x[1])).join('')}${line('মোট খরচ (মাল ছাড়া)',cost(e)-goods(e),'border-top:1px solid #9fb0bd')}${line('সর্বমোট',cost(e),'border-top:2px solid #14324a;font-weight:700')}</table>কেজি প্রতি পড়ল ৳ ${(cost(e)/e.kg).toFixed(2)}`}
 const row=e=>`<div class="row">${esc(e.date)} · ${T[e.t]} · ${esc(e.party||e.note)}<br>${e.kg?esc(e.item)+(e.lot?' ['+esc(e.lot)+']':'')+' '+kg(e.kg)+' কেজি × '+kg(e.rate)+' = '+tk(goods(e)):tk(e.amt)+' '+esc(e.kind||'')}
-${e.t=='buy'?bill(e):''}<button class="alt" onclick="go('${e.t}','${e.id}')">সংশোধন</button>${e.t=='sale'?`<button class="alt" onclick="memo('${e.id}')">মেমো</button>`:''}${e.t=='sale'||e.t=='buy'?`<button class="alt" onclick="photo('${e.id}')">📷 হাতের মেমো</button>`:''}<button class="alt" onclick="del('${e.id}')">মুছুন</button></div>`;
+${e.t=='buy'?bill(e):''}${e.t=='sale'?`<br>লেবার ৳ ${tk(labour(e))} · <b>পার্টির বিল ৳ ${tk(total(e))}</b>`:''}<button class="alt" onclick="go('${e.t}','${e.id}')">সংশোধন</button>${e.t=='sale'?`<button class="alt" onclick="memo('${e.id}')">মেমো</button>`:''}<button class="alt" onclick="photo('${e.id}')">📷 ছবি/ভিডিও</button><button class="alt" onclick="del('${e.id}')">মুছুন</button></div>`;
 function go(t,id){tab=t;edit=id||null;render();scrollTo(0,0)}
-function del(id){const b=document.createElement('button');b.textContent='নিশ্চিত? আবার চাপুন';b.onclick=()=>(pics().doc(id).delete(),col.doc(id).delete());event.target.replaceWith(b)}
+function del(id){const b=document.createElement('button');b.textContent='নিশ্চিত? আবার চাপুন';b.onclick=()=>(files(id).then(L=>L.forEach(x=>pics().doc(x.id).delete())),col.doc(id+'-old').delete(),col.doc(id).delete());event.target.replaceWith(b)}
 const IC={sum:'🏠',buy:'🛒',sale:'🧾',money:'💵',exp:'💸',ret:'↩️',party:'📒',rep:'📊'},CL={sum:'#0d47a1',buy:'#1565c0',sale:'#2e7d32',money:'#00838f',exp:'#c2410c',ret:'#7b1fa2',party:'#5d4037',rep:'#283593'};
 function decorate(){const save=m.querySelector('button[onclick="save()"]');if(!save)return;const box=document.createElement('div');box.className='form';
  while(m.firstChild!==save)box.append(m.firstChild);box.append(save);m.prepend(box);
@@ -108,16 +109,16 @@ function render(){
  }else if(tab=='party'){m.oninput=null;
   const names=[...new Set(D.map(e=>e.party).filter(Boolean))].sort();
   m.innerHTML=`<select id="who"><option value="">পার্টি বাছুন</option>${names.map(n=>`<option>${esc(n)}</option>`).join('')}</select><div id="h"></div>`;
-  $('who').onchange=()=>{const l=sorted().filter(e=>e.party==$('who').value),b=bal(l);$('h').innerHTML=`<div class="big">তার কাছে পাবো: ${tk(b.c)}<br>সে পাবে: ${tk(b.s)}</div>`+l.reverse().map(row).join('')};
+  $('who').onchange=()=>{const l=sorted().filter(e=>e.party==$('who').value),b=bal(l);$('h').innerHTML=($('who').value?`<button onclick="photo('p-'+encodeURIComponent($('who').value).replace(/'/g,'%27'))">📷 এই পার্টির ছবি/ভিডিও</button>`:'')+`<div class="big">তার কাছে পাবো: ${tk(b.c)}<br>সে পাবে: ${tk(b.s)}</div>`+l.reverse().map(row).join('')};
  }else summary()}
 function read(){const o={t:tab,date:$('date').value||today()};F[tab].forEach(([k,,x])=>o[k]=x===1?num($(k).value):$(k).value.trim());if(tab=='buy')o.extras=[...m.querySelectorAll('.xr')].map(d=>({n:d.querySelector('.xn').value.trim()||'অন্য খরচ',a:num(d.querySelector('.xa').value)})).filter(x=>x.a);return o}
-function live(){const o=read();$('live').textContent=(o.kg?kg(o.kg)+' কেজি = '+ton(o.kg)+'। ':'')+tab=='buy'?`মোট খরচ ${tk(cost(o))}, কেজি প্রতি ${o.kg?(cost(o)/o.kg).toFixed(2):0}`:tab=='sale'?`মাল ${tk(goods(o))} + লেবার ${tk(labour(o))} = ${tk(total(o))}`:''}
+function live(){const o=read();$('live').textContent=(tab=='sale'&&o.party?'হিসাবে আগের বাকি: '+tk(bal(D.filter(e=>e.party==o.party&&e.id!=edit&&e.id!=edit+'-old')).c)+'। ':'')+(o.kg?kg(o.kg)+' কেজি = '+ton(o.kg)+'। ':'')+tab=='buy'?`মোট খরচ ${tk(cost(o))}, কেজি প্রতি ${o.kg?(cost(o)/o.kg).toFixed(2):0}`:tab=='sale'?`মাল ${tk(goods(o))} + লেবার ${tk(labour(o))} = ${tk(total(o))}`:''}
 function save(){const o=read();
  if((tab!='exp'&&!o.party&&!/মূলধন/.test(o.kind||''))||(('kg' in o)&&!(o.kg&&o.rate&&o.item))||(('amt' in o)&&!o.amt))return alert('নাম, মাল, কেজি, দর বা টাকার ঘর পূরণ করুন');
  const keys={buy:['party','item','kg','rate'],sale:['party','item','kg','rate'],money:['party','kind','amt'],exp:['note','amt'],ret:['kind','party','item','kg','rate']}[tab];
  if(D.some(e=>e.id!=edit&&e.t==tab&&e.date==o.date&&keys.every(k=>String(e[k]??'').trim()==String(o[k]??'').trim()))&&!confirm('সাবধান! এই তারিখে একই হিসাব আগে তোলা আছে।\n\nতবুও আরেকবার সেভ করবেন? না হলে Cancel চাপুন।'))return;
  const old=D.find(e=>e.id==edit);o.at=old?old.at:new Date().toISOString();
- const ref=edit?col.doc(edit):col.doc();ref.set(o).catch(e=>alert('সেভ হয়নি: '+e.message));edit=null;render();alert('সেভ হয়েছে');if(o.t=='sale')setTimeout(()=>{if(D.some(e=>e.id==ref.id)){memo(ref.id);scrollTo(0,0)}},300)}
+ const ref=edit?col.doc(edit):col.doc();if(o.t=='sale'){const od=col.doc(ref.id+'-old');if(o.old)od.set({t:'money',kind:'ক্রেতার সাবেক বাকি',party:o.party,amt:o.old,date:o.date,at:new Date(Date.parse(o.at)-1).toISOString(),note:'বিক্রির সাথে'});else od.delete()}ref.set(o).catch(e=>alert('সেভ হয়নি: '+e.message));edit=null;render();alert('সেভ হয়েছে');if(o.t=='sale')setTimeout(()=>{if(D.some(e=>e.id==ref.id)){memo(ref.id);scrollTo(0,0)}},300)}
 function voice(){let s=en($('v').value).replace(/(\d+(\.\d+)?)\s*লাখ/g,(_,n)=>n*1e5).replace(/(\d+(\.\d+)?)\s*হাজার/g,(_,n)=>n*1e3);
  const a=s.match(/\d+(\.\d+)?/g);$('amt').value=a?a[a.length-1]:'';
  $('party').value=s.split(/মূলধন|সাবেক|জমা|দিলাম|\d/)[0].trim();
@@ -152,13 +153,19 @@ function lots(all){const L={};all.filter(e=>e.lot).forEach(e=>{const x=L[e.lot]?
  return Object.entries(L).map(([n,x])=>{const h=`<div class="row"><b>${esc(n)}</b><br>`;if(!x.bq)return h+'এই নামে কেনা নেই, বানান মিলিয়ে দেখুন</div>';
   const c=x.bv/x.bq,p=x.sv-c*x.sq;return h+`কেনা ${ton(x.bq)} · ৳ ${tk(x.bv)}<br>বিক্রি ${ton(x.sq)} · ৳ ${tk(x.sv)}<br>ঘরে আছে ${ton(x.bq-x.sq)} · ৳ ${tk(c*(x.bq-x.sq))}<br><b style="color:${p<0?'#c62828':'#2e7d32'}">${p<0?'লস':'লাভ'} ৳ ${tk(Math.abs(p))}</b></div>`}).join('')||'<div class="row">এখনো কোনো চালানের নাম দেওয়া হয়নি</div>'}
 const pics=()=>col.parent.collection('photos');
+async function files(id){const q=await pics().where('eid','==',id).get(),old=await pics().doc(id).get(),L=q.docs.map(d=>({...d.data(),id:d.id}));if(old.exists&&!old.data().eid)L.unshift({...old.data(),id});return L}
+async function shrink(f){const b=await createImageBitmap(f),k=Math.min(1,1400/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);let q=.75,u=c.toDataURL('image/jpeg',q);while(u.length>700000&&q>.3)u=c.toDataURL('image/jpeg',q-=.1);return u}
 async function photo(id){m.oninput=null;scrollTo(0,0);
- m.innerHTML=`<button class="alt" onclick="render()">← ফিরে যান</button><label>ছবি তুলুন বা বাছুন<input type="file" accept="image/*" id="pf"></label><div id="pv">খুঁজছি…</div>`;
- const view=u=>{if($('pv'))$('pv').innerHTML=u?`<img src="${esc(u)}" style="width:100%;margin-top:10px"><button id="pd">ছবি নামান</button>`:'এখনো কোনো ছবি রাখা হয়নি';if(u&&$('pd'))$('pd').onclick=()=>fetch(u).then(x=>x.blob()).then(b=>dl(b,'hat-memo.jpg'))};
- $('pf').onchange=async()=>{try{const b=await createImageBitmap($('pf').files[0]),k=Math.min(1,1400/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);
-  let q=.75,u=c.toDataURL('image/jpeg',q);while(u.length>700000&&q>.3)u=c.toDataURL('image/jpeg',q-=.1);
-  pics().doc(id).set({img:u}).catch(e=>alert('ছবি সেভ হয়নি: '+e.message));view(u);alert('ছবি রাখা হলো')}catch(e){alert('ছবিটা পড়া যায়নি')}};
- try{const d=await pics().doc(id).get();view(d.exists?d.data().img:'')}catch(e){if($('pv'))$('pv').textContent='ছবি আনা যায়নি, ইন্টারনেট চালু করে আবার খুলুন'}}
+ m.innerHTML=`<button class="alt" onclick="render()">← ফিরে যান</button><label>ছবি যোগ করুন (একসাথে অনেকগুলো বাছা যাবে)<input type="file" accept="image/*" multiple id="pf"></label><label>ভিডিওর লিংক (Google Drive থেকে)<input id="vl" type="url"></label><button id="va">লিংক রাখুন</button><div id="pv">খুঁজছি…</div>`;
+ const add=o=>pics().doc().set({eid:id,at:new Date().toISOString(),...o}).catch(e=>alert('সেভ হয়নি: '+e.message));
+ const show=async()=>{try{const L=await files(id),v=$('pv');if(!v)return;v.innerHTML=L.length?'':'এখনো কিছু রাখা হয়নি';
+  L.sort((a,b)=>(a.at||'').localeCompare(b.at||'')).forEach(x=>{const d=document.createElement('div');d.className='row';
+   d.innerHTML=x.img?`<img src="${esc(x.img)}" style="width:100%"><button class="dn">নামান</button>`:`<a href="${esc(x.link)}" target="_blank" rel="noopener">▶ ভিডিও দেখুন</a><br>`;
+   const del=document.createElement('button');del.className='alt';del.textContent='মুছুন';del.onclick=()=>{if(confirm('মুছে ফেলবেন?')){pics().doc(x.id).delete();setTimeout(show,300)}};d.append(del);v.append(d);
+   if(x.img)d.querySelector('.dn').onclick=()=>fetch(x.img).then(y=>y.blob()).then(b=>dl(b,'memo-photo.jpg'))})}catch(e){if($('pv'))$('pv').textContent='আনা যায়নি, ইন্টারনেট চালু করে আবার খুলুন'}};
+ $('pf').onchange=async()=>{for(const f of $('pf').files){try{add({img:await shrink(f)})}catch(e){alert('একটা ছবি পড়া যায়নি')}}setTimeout(show,500)};
+ $('va').onclick=()=>{const l=$('vl').value.trim();if(!/^https:\/\//.test(l))return alert('https দিয়ে শুরু লিংক দিন');add({link:l});$('vl').value='';setTimeout(show,500)};
+ show()}
 function summary(){m.oninput=null;const S={};let profit=0,exp=0;
  sorted().forEach(e=>{if(e.t=='buy'){const x=S[e.item]??={q:0,v:0};x.q+=e.kg;x.v+=cost(e)}if(e.t=='exp')exp+=e.amt;if(sent(e)){const x=S[e.item]??={q:0,v:0};x.q-=e.kg;x.v-=goods(e)}});
  D.filter(e=>e.t=='sale').forEach(e=>{const x=S[e.item]??={q:0,v:0};x.out=(x.out||0)+e.kg;profit+=goods(e)-(x.q?x.v/x.q:0)*e.kg});
@@ -178,8 +185,8 @@ function summary(){m.oninput=null;const S={};let profit=0,exp=0;
  Object.entries(S).map(([n,x])=>`<div class="row">${esc(n)}: ${kg(x.q-(x.out||0))} কেজি = ${ton(x.q-(x.out||0))} (গড় কেনা ${x.q?(x.v/x.q).toFixed(2):0})</div>`).join('')+
  `<button onclick="backup()">ব্যাকআপ ফাইল নামান</button><label>ব্যাকআপ থেকে ফিরিয়ে আনুন<input type="file" accept=".json" onchange="restore(this.files[0])"></label><button class="alt" onclick="auth.signOut()">লগআউট</button>`}
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()}
-async function backup(){const P=(await pics().get()).docs.map(d=>({id:d.id,t:'photo',img:d.data().img}));dl(new Blob([JSON.stringify([...D,...P])],{type:'application/json'}),'sifa-backup-'+today()+'.json')}
-async function restore(f){try{const l=JSON.parse(await f.text());for(const {id,...e} of l)await (e.t=='photo'?pics().doc(id).set({img:e.img}):col.doc(id).set(e));alert('ফিরে এসেছে')}catch(x){alert('ফাইলটি পড়া যায়নি')}}
+async function backup(){const P=(await pics().get()).docs.map(d=>({...d.data(),id:d.id,t:'photo'}));dl(new Blob([JSON.stringify([...D,...P])],{type:'application/json'}),'sifa-backup-'+today()+'.json')}
+async function restore(f){try{const l=JSON.parse(await f.text());for(const {id,...e} of l)await (e.t=='photo'?pics().doc(id).set((({t,...x})=>x)(e)):col.doc(id).set(e));alert('ফিরে এসেছে')}catch(x){alert('ফাইলটি পড়া যায়নি')}}
 function memo(id){const e=D.find(x=>x.id==id),l=sorted(),i=l.indexOf(e),prev=bal(l.slice(0,i).filter(x=>x.party==e.party)).c;
  m.oninput=null;m.innerHTML='<canvas id="c" width="800" height="1000"></canvas><button id="sh">পাঠান</button><button class="alt" id="sv">ছবি নামান</button><button class="alt" id="pdf">PDF নামান</button>';
  const c=$('c'),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,800,1000);g.fillStyle='#000';g.strokeStyle='#000';
