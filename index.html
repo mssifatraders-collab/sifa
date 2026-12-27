@@ -37,6 +37,7 @@ button{background:var(--c);border-color:var(--c);font-weight:600}button.alt{back
 .row{border-left:5px solid var(--c)}.row button{width:auto;margin:8px 6px 0 0;padding:6px 12px;font-size:14px}
 .tiles button{color:#fff!important;background:#1565c0}.tiles button:nth-child(2){background:#2e7d32}.tiles button:nth-child(3){background:#00838f}.tiles button:nth-child(4){background:#c2410c}.tiles button:nth-child(5){background:#7b1fa2}.tiles button:nth-child(6){background:#5d4037}.tiles button:nth-child(7){background:#283593}.tiles button:nth-child(8){background:#455a64}
 nav button{font-size:12px;padding:8px 2px}nav button i{display:block;font-style:normal;font-size:20px}nav button.on{background:var(--c)}main{padding-bottom:160px}
+.st{width:100%;border-collapse:collapse;background:#fff;font-size:13px}.st td,.st th{border:1px solid #cfd8e3;padding:5px;text-align:right}.st td:first-child,.st th:first-child{text-align:left}
 </style></head><body>
 <header><img src="icon-192.png" alt="" style="width:40px;height:40px;border-radius:50%;vertical-align:middle;margin-right:8px">মেসার্স সিফা ট্রেডার্স</header><main id="m">লোড হচ্ছে…</main><nav id="n" hidden></nav>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -65,7 +66,7 @@ const F={
  buy:[['party','যার থেকে কিনলাম'],['item','মালের নাম'],['lot','কার / কোন কোম্পানির মাল (চালান)'],['kg','কেজি (বা লিখুন: ১ টন)',1],['rate','কেজি প্রতি দর',1],['car','গাড়ি ভাড়া',1],['load','লোডিং',1],['labour','লেবার',1],['food','নাস্তা',1],['other','অন্যান্য',1],['paid','আজ দিলাম',1]],
  sale:[['party','ক্রেতার নাম'],['addr','ঠিকানা'],['item','মালের নাম'],['lot','কার / কোন কোম্পানির মাল (চালান)'],['kg','কেজি (বা লিখুন: ১ টন)',1],['rate','কেজি প্রতি দর',1],['ton','টন প্রতি লেবার',1],['labour','লেবার (খালি রাখলে অটো)',1],['old','সাবেক বাকি (শুধু প্রথমবার, না থাকলে খালি)',1],['paid','আজ জমা',1]],
  ret:[['kind','ধরন',['ক্রেতা মাল ফেরত দিল','আমি মাল ফেরত দিলাম']],['party','পার্টির নাম'],['item','মালের নাম'],['lot','কার / কোন কোম্পানির মাল (চালান)'],['kg','ফেরত কেজি',1],['rate','যে দরে কেনা-বেচা হয়েছিল',1],['paid','নগদ টাকা ফেরত (থাকলে)',1]],
- money:[['party','পার্টির নাম'],['kind','ধরন',['ক্রেতা জমা দিল','সরবরাহকারীকে দিলাম','ক্রেতার সাবেক বাকি','সরবরাহকারীর সাবেক পাওনা','মূলধন দিলাম','মূলধন তুললাম']],['amt','টাকা',1],['note','নোট (নগদ/বিকাশ/ব্যাংক)']],
+ money:[['party','পার্টির নাম'],['kind','ধরন',['ক্রেতা জমা দিল','সরবরাহকারীকে দিলাম','ক্রেতার সাবেক বাকি','সরবরাহকারীর সাবেক পাওনা','মূলধন দিলাম','মূলধন তুললাম']],['via','কোন মাধ্যমে',['নগদ','ব্যাংক','বিকাশ','নগদ (Nagad)','রকেট','চেক','অন্যান্য']],['amt','টাকা',1],['note','নোট (ব্যাংকের নাম/নম্বর)']],
  exp:[['note','কিসের খরচ'],['amt','টাকা',1]]};
 const goods=e=>Math.floor(e.kg*e.rate);
 const labour=e=>e.labour||Math.round(e.kg/1000*(e.ton||0));
@@ -83,7 +84,7 @@ function bal(list){const o={};D.forEach(e=>{if(e.t!='money')return;const k=F.mon
 function bill(e){const L=[['মালের দাম',goods(e)],['গাড়ি ভাড়া',e.car],['লোডিং',e.load],['লেবার',e.labour],['নাস্তা',e.food],['অন্যান্য',e.other],...(e.extras||[]).map(x=>[x.n,x.a])].filter(x=>x[1]),
  line=(n,v,b='')=>`<tr style="${b}"><td>${esc(n)}</td><td style="text-align:right">৳ ${tk(v)}</td></tr>`;
  return `<table style="width:100%;border-collapse:collapse;margin-top:6px">${L.map(x=>line(x[0],x[1])).join('')}${line('মোট খরচ (মাল ছাড়া)',cost(e)-goods(e),'border-top:1px solid #9fb0bd')}${line('সর্বমোট',cost(e),'border-top:2px solid #14324a;font-weight:700')}</table>কেজি প্রতি পড়ল ৳ ${(cost(e)/e.kg).toFixed(2)}`}
-const row=e=>`<div class="row">${esc(e.date)} · ${T[e.t]} · ${esc(e.party||e.note)}<br>${e.kg?esc(e.item)+(e.lot?' ['+esc(e.lot)+']':'')+' '+kg(e.kg)+' কেজি × '+kg(e.rate)+' = '+tk(goods(e)):tk(e.amt)+' '+esc(e.kind||'')}
+const row=e=>`<div class="row">${esc(e.date)} · ${T[e.t]} · ${esc(e.party||e.note)}<br>${e.kg?esc(e.item)+(e.lot?' ['+esc(e.lot)+']':'')+' '+kg(e.kg)+' কেজি × '+kg(e.rate)+' = '+tk(goods(e)):tk(e.amt)+' '+esc(e.kind||'')+(e.via?' · '+esc(e.via):'')}
 ${e.t=='buy'?bill(e):''}${e.t=='sale'?`<br>লেবার ৳ ${tk(labour(e))} · <b>পার্টির বিল ৳ ${tk(total(e))}</b>`:''}<button class="alt" onclick="go('${e.t}','${e.id}')">সংশোধন</button>${e.t=='sale'?`<button class="alt" onclick="memo('${e.id}')">মেমো</button>`:''}<button class="alt" onclick="photo('${e.id}')">📷 ছবি/ভিডিও</button><button class="alt" onclick="del('${e.id}')">মুছুন</button></div>`;
 function go(t,id){tab=t;edit=id||null;render();scrollTo(0,0)}
 function del(id){const b=document.createElement('button');b.textContent='নিশ্চিত? আবার চাপুন';b.onclick=()=>(files(id).then(L=>L.forEach(x=>pics().doc(x.id).delete())),col.doc(id+'-old').delete(),col.doc(id).delete());event.target.replaceWith(b)}
@@ -109,7 +110,7 @@ function render(){
  }else if(tab=='party'){m.oninput=null;
   const names=[...new Set(D.map(e=>e.party).filter(Boolean))].sort();
   m.innerHTML=`<select id="who"><option value="">পার্টি বাছুন</option>${names.map(n=>`<option>${esc(n)}</option>`).join('')}</select><div id="h"></div>`;
-  $('who').onchange=()=>{const l=sorted().filter(e=>e.party==$('who').value),b=bal(l);$('h').innerHTML=($('who').value?`<button onclick="photo('p-'+encodeURIComponent($('who').value).replace(/'/g,'%27'))">📷 এই পার্টির ছবি/ভিডিও</button>`:'')+`<div class="big">তার কাছে পাবো: ${tk(b.c)}<br>সে পাবে: ${tk(b.s)}</div>`+l.reverse().map(row).join('')};
+  $('who').onchange=()=>{const l=sorted().filter(e=>e.party==$('who').value),b=bal(l);$('h').innerHTML=($('who').value?`<button onclick="photo('p-'+encodeURIComponent($('who').value).replace(/'/g,'%27'))">📷 এই পার্টির ছবি/ভিডিও</button>`:'')+`<div class="big">তার কাছে পাবো: ${tk(b.c)}<br>সে পাবে: ${tk(b.s)}</div>`+stmt(l,'c','ক্রেতার হিসাব (আমি পাবো)')+stmt(l,'s','বিক্রেতার হিসাব (সে পাবে)')+l.reverse().map(row).join('')};
  }else summary()}
 function read(){const o={t:tab,date:$('date').value||today()};F[tab].forEach(([k,,x])=>o[k]=x===1?num($(k).value):$(k).value.trim());if(tab=='buy')o.extras=[...m.querySelectorAll('.xr')].map(d=>({n:d.querySelector('.xn').value.trim()||'অন্য খরচ',a:num(d.querySelector('.xa').value)})).filter(x=>x.a);return o}
 function live(){const o=read();$('live').textContent=(tab=='sale'&&o.party?'হিসাবে আগের বাকি: '+tk(bal(D.filter(e=>e.party==o.party&&e.id!=edit&&e.id!=edit+'-old')).c)+'। ':'')+(o.kg?kg(o.kg)+' কেজি = '+ton(o.kg)+'। ':'')+tab=='buy'?`মোট খরচ ${tk(cost(o))}, কেজি প্রতি ${o.kg?(cost(o)/o.kg).toFixed(2):0}`:tab=='sale'?`মাল ${tk(goods(o))} + লেবার ${tk(labour(o))} = ${tk(total(o))}`:''}
@@ -166,6 +167,10 @@ async function photo(id){m.oninput=null;scrollTo(0,0);
  $('pf').onchange=async()=>{for(const f of $('pf').files){try{add({img:await shrink(f)})}catch(e){alert('একটা ছবি পড়া যায়নি')}}setTimeout(show,500)};
  $('va').onclick=()=>{const l=$('vl').value.trim();if(!/^https:\/\//.test(l))return alert('https দিয়ে শুরু লিংক দিন');add({link:l});$('vl').value='';setTimeout(show,500)};
  show()}
+function stmt(l,k,title){let before=0,rows='';l.forEach((e,i)=>{const now=bal(l.slice(0,i+1))[k],ch=now-before;if(!ch){return}
+ const x=eff(e),add=e.t=='sale'&&k=='c'?total(e):e.t=='buy'&&k=='s'?goods(e):Math.max(ch,0),less=add-ch;
+ rows+=`<tr><td>${e.date}<br>${esc(e.t=='money'?e.kind+(e.via?' · '+e.via:''):T[e.t])}</td><td>${add?tk(add):''}</td><td>${less?tk(less):''}</td><td><b>${tk(now)}</b></td></tr>`;before=now});
+ return rows?`<div class="sec">${title}</div><table class="st"><tr><th>তারিখ</th><th>যোগ</th><th>জমা/বাদ</th><th>বাকি</th></tr>${rows}</table>`:''}
 function summary(){m.oninput=null;const S={};let profit=0,exp=0;
  sorted().forEach(e=>{if(e.t=='buy'){const x=S[e.item]??={q:0,v:0};x.q+=e.kg;x.v+=cost(e)}if(e.t=='exp')exp+=e.amt;if(sent(e)){const x=S[e.item]??={q:0,v:0};x.q-=e.kg;x.v-=goods(e)}});
  D.filter(e=>e.t=='sale').forEach(e=>{const x=S[e.item]??={q:0,v:0};x.out=(x.out||0)+e.kg;profit+=goods(e)-(x.q?x.v/x.q:0)*e.kg});
@@ -197,6 +202,8 @@ function memo(id){const e=D.find(x=>x.id==id),l=sorted(),i=l.indexOf(e),prev=bal
  w(e.item,45,420);w(kg(e.kg),420,420,26,'right');w(kg(e.rate),540,420,26,'right');w(tk(goods(e)),755,420,26,'right');
  [['লেবার',labour(e)],['মোট',total(e)],['সাবেক',prev],['সর্বমোট',total(e)+prev],['জমা ('+e.date+')',e.paid],['বাকি',total(e)+prev-e.paid]].forEach(([k,v],j)=>{const y=480+j*60;w(k,540,y,28,'right');w(tk(v),755,y,28,'right');g.fillRect(560,y+18,210,1)});
  w('ক্রেতার স্বাক্ষর',40,960);w('বিক্রেতার স্বাক্ষর',760,960,26,'right');
+ const last=l.slice(0,i).map(x=>x.t=='sale'&&x.party==e.party).lastIndexOf(true),deps=l.slice(last+1,i).filter(x=>x.party==e.party&&x.t=='money'&&x.kind==F.money[1][2][0]).slice(-6);
+ if(deps.length){w('আগের জমা (সাবেক থেকে বাদ)',45,490,22);deps.forEach((x,j)=>w(x.date+' '+(x.via||'')+' ৳'+tk(x.amt),45,530+j*36,20))}
  const name='memo-'+e.date+'.png';
  $('pdf').onclick=()=>{const p=new jspdf.jsPDF({unit:'px',format:[800,1000]});p.addImage(c.toDataURL('image/png'),'PNG',0,0,800,1000);p.save(name.replace('png','pdf'))};
  $('sv').onclick=()=>c.toBlob(b=>dl(b,name));
