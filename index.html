@@ -127,7 +127,7 @@ function render(){
   $('who').onchange=()=>{const l=sorted().filter(e=>e.party==$('who').value),b=bal(l);$('h').innerHTML=($('who').value?`<button onclick="photo('p-'+encodeURIComponent($('who').value).replace(/'/g,'%27'))">📷 এই পার্টির ছবি/ভিডিও</button>`:'')+`<div class="big">তার কাছে পাবো: ${tk(b.c)}<br>সে পাবে: ${tk(b.s)}</div>`+stmt(l,'c','ক্রেতার হিসাব (আমি পাবো)')+stmt(l,'s','বিক্রেতার হিসাব (সে পাবে)')+l.reverse().map(row).join('')};
  }else summary()}
 function addL(x={}){const d=document.createElement('div');d.className='ml row';d.innerHTML=`<label>মালের নাম<input class="li" value="${esc(x.item||'')}"></label><label>কেজি<input class="lk" inputmode="decimal" value="${esc(x.kg||'')}"></label><label>দর<input class="lr" inputmode="decimal" value="${esc(x.rate||'')}"></label>`;$('ml').append(d)}
-function read(){const o={t:tab,date:$('date').value||today()};F[tab].forEach(([k,,x])=>o[k]=x===1?num($(k).value):$(k).value.trim());if(tab=='buy')o.extras=[...m.querySelectorAll('.xr')].map(d=>({n:d.querySelector('.xn').value.trim()||'অন্য খরচ',a:num(d.querySelector('.xa').value)})).filter(x=>x.a);if(tab=='sale'){const more=[...m.querySelectorAll('.ml')].map(d=>({item:d.querySelector('.li').value.trim()||o.item,kg:num(d.querySelector('.lk').value),rate:num(d.querySelector('.lr').value)})).filter(x=>x.kg&&x.rate);
+function read(){const o={t:tab,date:$('date').value||today()};F[tab].forEach(([k,,x])=>o[k]=x===1?num($(k).value):$(k).value.replace(/\s+/g,' ').trim());if(tab=='buy')o.extras=[...m.querySelectorAll('.xr')].map(d=>({n:d.querySelector('.xn').value.trim()||'অন্য খরচ',a:num(d.querySelector('.xa').value)})).filter(x=>x.a);if(tab=='sale'){const more=[...m.querySelectorAll('.ml')].map(d=>({item:d.querySelector('.li').value.trim()||o.item,kg:num(d.querySelector('.lk').value),rate:num(d.querySelector('.lr').value)})).filter(x=>x.kg&&x.rate);
  if(more.length){o.lines=[{item:o.item,lot:o.lot,kg:o.kg,rate:o.rate},...more];o.kg=o.lines.reduce((a,x)=>a+x.kg,0)}}return o}
 function dups(o){const low=v=>String(v||'').replace(/\s+/g,' ').trim(),out=[],bad=new Set();
  D.filter(e=>e.id!=edit&&e.t==tab&&(tab=='exp'||low(e.party)&&low(e.party)==low(o.party))).forEach(e=>{const w=[];
@@ -259,6 +259,6 @@ function login(){$('n').hidden=true;m.oninput=null;m.innerHTML='<label>ইমে
  const run=f=>auth[f]($('em').value.trim(),$('pw').value).catch(e=>alert(e.message));
  $('in').onclick=()=>run('signInWithEmailAndPassword');$('up').onclick=()=>run('createUserWithEmailAndPassword')}
 auth.onAuthStateChanged(u=>{unsub?.();D=[];if(!u)return login();col=db.collection('users').doc(u.uid).collection('entries');let first=true;
- unsub=col.onSnapshot(s=>{D=s.docs.map(d=>({...d.data(),id:d.id}));if(first){first=false;render()}else if(!F[tab])render()},e=>alert(e.message))});
+ unsub=col.onSnapshot(s=>{D=s.docs.map(d=>({...d.data(),id:d.id}));D.forEach(e=>{if(e.party)e.party=String(e.party).replace(/\s+/g,' ').trim()});if(first){first=false;render()}else if(!F[tab])render()},e=>alert(e.message))});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
