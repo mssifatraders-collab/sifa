@@ -249,7 +249,7 @@ function stmt(l,k,title){let before=0,rows='';l.forEach((e,i)=>{const now=bal(l.
  rows+=`<tr><td>${dmy(e.date)}<br>${esc(e.t=='money'?e.kind+(e.via?' · '+e.via:''):T[e.t])}</td><td>${add?tk(add):''}</td><td>${less?tk(less):''}</td><td><b>${tk(now)}</b></td></tr>`;before=now});
  return rows?`<div class="sec">${title}</div><table class="st"><tr><th>তারিখ</th><th>যোগ</th><th>জমা/বাদ</th><th>বাকি</th></tr>${rows}</table>`:''}
 function calc(list){const S={},g=n=>S[n]??={q:0,v:0,out:0},MIX='মিক্স মাল';let rev=0,cogs=0,less=0,short=0,exp=0,Q=0,V=0;
- list.forEach(e=>{if(e.t=='buy'){const x=g(e.item);x.q+=e.kg;x.v+=cost(e);Q+=e.kg;V+=cost(e)}if(e.t=='exp')exp+=e.amt;});
+ list.forEach(e=>{if(e.t=='buy'){const x=g(e.item);x.q+=e.kg;x.v+=cost(e);Q+=e.kg;V+=cost(e)}if(e.t=='exp')exp+=e.amt;if(e.t=='money'&&e.kind==F.money[1][2][6])less+=e.amt;});
  const avg=x=>x&&x.q>0?x.v/x.q:Q?V/Q:0,free=n=>S[n]?S[n].q-S[n].out:0;
  list.filter(sent).forEach(e=>{let need=e.kg;for(const n of [e.item,MIX,...Object.keys(S).sort((a,b)=>free(b)-free(a))]){const take=Math.min(need,free(n));if(take>0){S[n].q-=take;S[n].v-=take*e.rate;need-=take}}});
  list.filter(e=>e.t=='sale').forEach(e=>{less+=e.less||0;split([e]).forEach(l=>{let need=l.kg;for(const n of [l.item,MIX,...Object.keys(S).sort((a,b)=>free(b)-free(a))]){const take=Math.min(need,free(n));if(take>0){S[n].out+=take;cogs+=take*avg(S[n]);need-=take}}
@@ -323,4 +323,5 @@ function login(){$('n').hidden=true;m.oninput=null;m.innerHTML='<label>ইমে
 auth.onAuthStateChanged(u=>{unsub?.();D=[];if(!u)return login();col=db.collection('users').doc(u.uid).collection('entries');let first=true;
  unsub=col.onSnapshot(s=>{D=s.docs.map(d=>({...d.data(),id:d.id}));D.forEach(e=>{if(e.party)e.party=String(e.party).replace(/\s+/g,' ').trim();fixFirst(e)});TRASH=D.filter(e=>e.del);D=D.filter(e=>!e.del);if(!s.metadata?.fromCache)freezeNos();if(first){first=false;render()}else if(!F[tab])render()},e=>alert(e.message))});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-</script></body></html>
+</script><div id="ver" style="text-align:center;font-size:13px;opacity:.65;padding:10px 0 90px">ভার্সন ৩ · শেষ আপডেট: ০১-০১-২০২৭, সন্ধ্যা ৭:৪৫</div>
+</body></html>
