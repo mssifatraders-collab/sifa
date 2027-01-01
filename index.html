@@ -72,15 +72,15 @@ const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOStr
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore();
 db.enablePersistence().catch(()=>{});
-let col,D=[],tab='sum',edit=null,unsub;
-const T={sum:'ড্যাশবোর্ড',buy:'কেনা',sale:'বিক্রি',money:'টাকা/সাবেক',exp:'খরচ',ret:'ফেরত',party:'পার্টি খাতা',due:'পাওনা তালিকা',less:'লেস খাতা',rep:'রিপোর্ট'};
+let col,D=[],TRASH=[],tab='sum',edit=null,unsub;
+const T={sum:'ড্যাশবোর্ড',buy:'কেনা',sale:'বিক্রি',money:'টাকা/সাবেক',exp:'খরচ',ret:'ফেরত',party:'পার্টি খাতা',due:'পাওনা তালিকা',less:'লেস খাতা',rep:'রিপোর্ট',bin:'মোছা হিসাব'};
 const F={
  buy:[['party','যার থেকে কিনলাম'],['item','মালের নাম'],['lot','কার / কোন কোম্পানির মাল (চালান)'],['kg','কেজি (বা লিখুন: ১ টন)',1],['rate','কেজি প্রতি দর',1],['car','গাড়ি ভাড়া',1],['load','লোডিং',1],['labour','লেবার',1],['food','নাস্তা',1],['other','অন্যান্য',1],['paid','আজ দিলাম',1]],
  sale:[['party','ক্রেতার নাম'],['no','মেমো নং (খালি রাখলে অটো)',1],['addr','ঠিকানা'],['item','মালের নাম'],['lot','কার / কোন কোম্পানির মাল (চালান)'],['kg','কেজি (বা লিখুন: ১ টন)',1],['rate','কেজি প্রতি দর',1],['ton','টন প্রতি লেবার',1],['labour','লেবার (খালি রাখলে অটো)',1],['less','লেস / ছাড় (টাকা)',1],['old','সাবেক বাকি (শুধু প্রথমবার, না থাকলে খালি)',1],['paid','আজ জমা',1]],
  ret:[['kind','ধরন',['ক্রেতা মাল ফেরত দিল','আমি মাল ফেরত দিলাম']],['party','পার্টির নাম'],['item','মালের নাম'],['lot','কার / কোন কোম্পানির মাল (চালান)'],['kg','ফেরত কেজি',1],['rate','যে দরে কেনা-বেচা হয়েছিল',1],['paid','নগদ টাকা ফেরত (থাকলে)',1]],
  money:[['party','পার্টির নাম'],['kind','ধরন',['ক্রেতা জমা দিল','সরবরাহকারীকে দিলাম','ক্রেতার সাবেক বাকি','সরবরাহকারীর সাবেক পাওনা','মূলধন দিলাম','মূলধন তুললাম','ক্রেতাকে লেস দিলাম (পুরানো বাকি)']],['via','কোন মাধ্যমে',['নগদ','ব্যাংক','বিকাশ','নগদ (Nagad)','রকেট','চেক','অন্যান্য']],['amt','টাকা',1],['note','নোট (ব্যাংকের নাম/নম্বর)']],
  exp:[['note','কিসের খরচ'],['amt','টাকা',1]]};
-const goods=e=>(e.lines||[e]).reduce((a,x)=>a+Math.floor(x.kg*x.rate),0);
+const goods=e=>(e.lines||[e]).reduce((a,x)=>a+Math.floor(x.kg*x.rate+1e-6),0);
 const split=l=>l.flatMap(e=>e.lines?e.lines.map(x=>({...e,...x,lines:null})):[e]);
 const labour=e=>e.labour||Math.round(e.kg/1000*(e.ton||0));
 const total=e=>goods(e)+labour(e)-(e.less||0);
@@ -100,8 +100,8 @@ function bill(e){const L=[['মালের দাম',goods(e)],['গাড়�
 const row=e=>`<div class="row">${dmy(e.date)} · ${T[e.t]} · ${esc(e.party||e.note)}<br>${e.kg?esc(e.item)+(e.lot?' ['+esc(e.lot)+']':'')+' '+kg(e.kg)+' কেজি × '+(e.lines?'গড় '+(goods(e)/e.kg).toFixed(2):kg(e.rate))+' = '+tk(goods(e)):tk(e.amt)+' '+esc(e.kind||'')+(e.via?' · '+esc(e.via):'')}
 ${e.t=='buy'?bill(e):''}${e.lines?'<br>'+e.lines.map(x=>esc(x.item)+' '+kg(x.kg)+' × '+kg(x.rate)).join('<br>'):''}${e.less?'<br>লেস ৳ '+tk(e.less):''}${e.t=='sale'?`<br>লেবার ৳ ${tk(labour(e))} · <b>পার্টির বিল ৳ ${tk(total(e))}</b>`:''}<button class="alt" onclick="go('${e.t}','${e.id}')">সংশোধন</button>${e.t=='sale'?`<button class="alt" onclick="memo('${e.id}')">মেমো</button>`:''}<button class="alt" onclick="photo('${e.id}')">📷 ছবি/ভিডিও</button><button class="alt" onclick="del('${e.id}')">মুছুন</button></div>`;
 function go(t,id){document.body.classList.remove('menu');tab=t;edit=id||null;render();scrollTo(0,0)}
-function del(id){const b=document.createElement('button');b.textContent='নিশ্চিত? আবার চাপুন';b.onclick=()=>(files(id).then(L=>L.forEach(x=>pics().doc(x.id).delete())),col.doc(id+'-old').delete(),col.doc(id).delete());event.target.replaceWith(b)}
-const IC={sum:'🏠',buy:'🛒',sale:'🧾',money:'💵',exp:'💸',ret:'↩️',party:'📒',due:'📋',less:'✂️',rep:'📊'},CL={sum:'#0d47a1',buy:'#1565c0',sale:'#2e7d32',money:'#00838f',exp:'#c2410c',ret:'#7b1fa2',party:'#5d4037',due:'#2e7d32',less:'#ad1457',rep:'#283593'};
+function del(id){const b=document.createElement('button');b.textContent='নিশ্চিত? আবার চাপুন';b.onclick=()=>{const at=new Date().toISOString();for(const k of [id,id+'-old'])if(D.some(e=>e.id==k))col.doc(k).update({del:at}).catch(e=>alert('মোছা যায়নি: '+e.message))};event.target.replaceWith(b)}
+const IC={sum:'🏠',buy:'🛒',sale:'🧾',money:'💵',exp:'💸',ret:'↩️',party:'📒',due:'📋',less:'✂️',rep:'📊',bin:'🗑️'},CL={sum:'#0d47a1',buy:'#1565c0',sale:'#2e7d32',money:'#00838f',exp:'#c2410c',ret:'#7b1fa2',party:'#5d4037',due:'#2e7d32',less:'#ad1457',rep:'#283593',bin:'#455a64'};
 function decorate(){const save=m.querySelector('button[onclick="save()"]');if(!save)return;const box=document.createElement('div');box.className='form';
  while(m.firstChild!==save)box.append(m.firstChild);box.append(save);m.prepend(box);
  if(tab=='buy'){const g=document.createElement('div');g.className='grid';['car','load','labour','food','other'].forEach(k=>g.append($(k).closest('label')));
@@ -115,21 +115,55 @@ function render(){
   const names=[...new Set(D.map(e=>e.party).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('');
   m.innerHTML=(tab=='money'?`<label>ভয়েসে বলুন (কিবোর্ডের মাইক)<input id="v" placeholder="আমজাদ ভাই সাবেক ৫০ হাজার"></label><button class="alt" onclick="voice()">ঘর পূরণ করুন</button>`:'')+
   (tab=='buy'||tab=='sale'?`<label>একবারে বলুন<input id="q" placeholder="১৫০৩ কেজি ৯৪ টাকা" onchange="say()" oninput="say()"></label>`:'')+`<datalist id="pl">${names}</datalist><datalist id="ll">${[...new Set(D.map(e=>e.lot).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist><label>তারিখ<input id="date" type="date" value="${old.date||today()}"></label>`+
-  F[tab].map(([k,l,x])=>`<label>${l}${Array.isArray(x)?`<select id="${k}">${x.map(o=>`<option ${o==old[k]?'selected':''}>${o}</option>`).join('')}</select>`:`<input id="${k}" ${x&&k!='kg'?'inputmode="decimal"':''} ${k=='party'?'list="pl"':''} ${k=='lot'?'list="ll"':''} value="${esc(old[k]||'')}">`}</label>`).join('')+
+  F[tab].map(([k,l,x])=>`<label>${l}${(tab=='sale'||tab=='ret')&&k=='lot'?`<select id="lot">${lotOptions(old.lot||'')}</select>`:Array.isArray(x)?`<select id="${k}">${x.map(o=>`<option ${o==old[k]?'selected':''}>${o}</option>`).join('')}</select>`:`<input id="${k}" ${x&&k!='kg'?'inputmode="decimal"':''} ${k=='party'?'list="pl"':''} ${k=='lot'?'list="ll"':''} value="${esc(old[k]||'')}">`}</label>`).join('')+
   (tab=='buy'?`<div id="xt"></div><button type="button" class="alt" onclick="addX();mics()">+ আরও খরচ যোগ করুন</button>`:'')+`<div class="big" id="live"></div><button onclick="save()">${edit?'সংশোধন সেভ করুন':'সেভ করুন'}</button>`+sorted().reverse().filter(e=>e.t==tab).slice(0,30).map(row).join('');
   if(tab=='buy')(edit?(old.extras||[]):[{n:'মাল বাছুনি'},{n:'স্কেল খরচ'},{n:'বকশিস'}]).forEach(x=>addX(x.n,x.a));
-  if(tab=='sale'){const w=document.createElement('div');w.id='ml';const b=document.createElement('button');b.type='button';b.className='alt';b.textContent='+ আরও মাল (অন্য রেট)';b.onclick=()=>{addL();mics()};$('ton').closest('label').before(w,b);((D.find(e=>e.id==edit)||{}).lines||[]).slice(1).forEach(addL)}
-  m.oninput=live;datePick();decorate();live();mics();
+  if(tab=='sale'){const w=document.createElement('div');w.id='ml';const b=document.createElement('button');b.type='button';b.className='alt';b.textContent='+ আরও মাল (অন্য রেট)';b.onclick=()=>{addL();mics()};$('ton').closest('label').before(w,b);((D.find(e=>e.id==edit)||{}).lines||[]).slice(1).forEach(x=>addL({lot:old.lot||'',...x}));$('lot').onchange=live}
+  m.oninput=live;datePick();decorate();picker($('party'),partyNames(),'পার্টি');picker($('item'),itemNames(),'মাল');live();mics();
  }else if(tab=='due'){duePage();
  }else if(tab=='less'){lessPage();
+ }else if(tab=='bin'){binPage();
  }else if(tab=='rep'){report();
  }else if(tab=='party'){m.oninput=null;
   const names=[...new Set(D.map(e=>e.party).filter(Boolean))].sort();
   m.innerHTML=`<select id="who"><option value="">পার্টি বাছুন</option>${names.map(n=>`<option>${esc(n)}</option>`).join('')}</select><div id="h"></div>`;
   $('who').onchange=()=>{const l=sorted().filter(e=>e.party==$('who').value),b=bal(l);$('h').innerHTML=($('who').value?`<button onclick="photo('p-'+encodeURIComponent($('who').value).replace(/'/g,'%27'))">📷 এই পার্টির ছবি/ভিডিও</button>`:'')+`<div class="big">তার কাছে পাবো: ${tk(b.c)}<br>সে পাবে: ${tk(b.s)}</div>`+stmt(l,'c','ক্রেতার হিসাব (আমি পাবো)')+stmt(l,'s','বিক্রেতার হিসাব (সে পাবে)')+l.reverse().map(row).join('')};
  }else summary()}
-function addL(x={}){const d=document.createElement('div');d.className='ml row';d.innerHTML=`<label>মালের নাম<input class="li" value="${esc(x.item||'')}"></label><label>কেজি<input class="lk" inputmode="decimal" value="${esc(x.kg||'')}"></label><label>দর<input class="lr" inputmode="decimal" value="${esc(x.rate||'')}"></label>`;$('ml').append(d)}
-function read(){const o={t:tab,date:$('date').value||today()};F[tab].forEach(([k,,x])=>o[k]=x===1?num($(k).value):$(k).value.replace(/\s+/g,' ').trim());if(tab=='buy')o.extras=[...m.querySelectorAll('.xr')].map(d=>({n:d.querySelector('.xn').value.trim()||'অন্য খরচ',a:num(d.querySelector('.xa').value)})).filter(x=>x.a);if(tab=='sale'){const more=[...m.querySelectorAll('.ml')].map(d=>({item:d.querySelector('.li').value.trim()||o.item,kg:num(d.querySelector('.lk').value),rate:num(d.querySelector('.lr').value)})).filter(x=>x.kg&&x.rate);
+// চালান-স্টক: শুধু TRACK তারিখ থেকে কেনা চালানের হিসাব ধরা হয়, পুরানো এন্ট্রি আটকানো হয় না
+const TRACK='2026-12-31',NEWLOT='কালার-৩১/১২',r3=v=>Math.round(v*1000)/1000;
+function fixFirst(e){if(e.lot&&e.lot.normalize()!='আবুল খায়ের'.normalize())return;
+ if(e.id=='KB6yVmQXZDihxw8EBWy7'||(e.t=='sale'&&e.date==TRACK&&/জসিম/.test(e.party||'')&&Math.abs(e.kg-1090.6)<.05))e.lot=NEWLOT}
+function lotStock(){const S={};D.forEach(e=>{if(e.t=='buy'&&e.lot&&e.date>=TRACK){const x=S[e.lot]??={left:0,from:e.date};x.left+=e.kg;if(e.date<x.from)x.from=e.date}});
+ split(D.filter(e=>e.id!=edit&&(e.t=='sale'||e.t=='ret'))).forEach(e=>{const x=S[e.lot];if(x&&e.date>=x.from)x.left+=e.t=='ret'&&back(e)?e.kg:-e.kg});
+ for(const n in S)S[n].left=r3(S[n].left);return S}
+function lotOptions(cur){const S=lotStock(),olds=[...new Set(split(D).map(e=>e.lot).filter(n=>n&&!S[n]))];if(cur&&!S[cur]&&!olds.includes(cur))olds.push(cur);
+ const o=(v,t)=>`<option value="${esc(v)}" ${v==cur?'selected':''}>${esc(t)}</option>`;
+ return o('','চালান বাছুন')+Object.entries(S).map(([n,x])=>o(n,n+(x.left>0?' · আছে '+kg(x.left)+' কেজি':' · মাল শেষ'))).join('')+(olds.length?'<optgroup label="পুরানো মাল (স্টক মেলানো হয় না)">'+olds.map(n=>o(n,n)).join('')+'</optgroup>':'')}
+const saleRows=()=>[{i:$('item'),k:$('kg'),r:$('rate'),l:$('lot')},...[...m.querySelectorAll('.ml')].map(d=>({i:d.querySelector('.li'),k:d.querySelector('.lk'),r:d.querySelector('.lr'),l:d.querySelector('.ll')}))];
+function shortLot(){const S=lotStock(),left={};for(const row of saleRows()){const n=row.l.value,q=num(row.k.value)||0;if(!S[n])continue;left[n]??=Math.max(S[n].left,0);
+  if(q>left[n]+.001)return{row,n,have:left[n],over:r3(q-left[n])};left[n]=r3(left[n]-q)}}
+const shortText=x=>`স্টকে নাই: "${x.n}" চালানে ${x.have>0?'আছে মাত্র '+kg(x.have)+' কেজি':'আর কোনো মাল নেই'}, বেশি হচ্ছে ${kg(x.over)} কেজি।`;
+function moveRest(){const x=shortLot();if(!x||!(x.have>0))return;x.row.k.value=x.have;
+ addL({item:x.row.i.value,kg:x.over,rate:x.row.r.value,lot:''});mics();live()}
+function stockWarn(){let w=$('stockw');if(!w){w=document.createElement('div');w.id='stockw';w.className='row';$('live').after(w)}
+ const x=shortLot(),S=lotStock();
+ if(x){w.style.color='#c62828';w.innerHTML=`⛔ <b>${esc(shortText(x))}</b><br>`+(x.have>0?'<button type="button" onclick="moveRest()">বাকিটা অন্য চালানে নিন</button>':'অন্য চালান বাছুন।')}
+ else{w.style.color='';w.innerHTML=[...new Set(saleRows().map(r=>r.l.value).filter(n=>S[n]))].map(n=>{const used=saleRows().filter(r=>r.l.value==n).reduce((a,r)=>a+(num(r.k.value)||0),0);return `✅ ${esc(n)}: এই বিক্রির পরে থাকবে ${kg(r3(S[n].left-used))} কেজি`}).join('<br>')}
+ w.hidden=!w.innerHTML}
+// নাম লেখার বদলে তালিকা থেকে বাছা; নতুন নাম হলে ঘরে লেখা যাবে
+function picker(i,list,title){if(!i||!list.length)return;const s=document.createElement('select');s.className='pick';
+ s.innerHTML=`<option value="">▼ ${title} তালিকা থেকে বাছুন</option>`+[...list].sort((a,b)=>a.localeCompare(b,'bn')).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+ s.onchange=()=>{if(!s.value)return;i.value=s.value;s.selectedIndex=0;i.dispatchEvent(new Event('input',{bubbles:true}))};i.closest('label').append(s)}
+const partyNames=()=>[...new Set(D.map(e=>e.party).filter(Boolean))],itemNames=()=>[...new Set(split(D).map(e=>e.item).filter(Boolean))];
+// মেমো নম্বর একবার বসলে আর বদলায় না
+const maxNo=()=>[...D,...TRASH].filter(e=>e.t=='sale').reduce((a,e)=>Math.max(a,+e.no||0),0);
+function freezeNos(){let n=0;for(const x of sorted().filter(e=>e.t=='sale')){n=+x.no||n+1;if(!x.no){x.no=n;col.doc(x.id).update({no:n}).catch(()=>{})}}}
+// মোছা হিসাব ফেরত আনা
+function restoreDel(id){for(const k of [id,id+'-old'])if(TRASH.some(e=>e.id==k))col.doc(k).update({del:null}).catch(e=>alert('ফেরত আসেনি: '+e.message))}
+function binPage(){m.oninput=null;const L=TRASH.filter(e=>!e.id.endsWith('-old')).sort((a,b)=>b.del.localeCompare(a.del));
+ m.innerHTML=`<div class="title">🗑️ মোছা হিসাব</div>`+(L.map(e=>`<div class="row">${dmy(e.date)} · ${T[e.t]} · ${esc(e.party||e.note)}<br>${e.kg?esc(e.item)+' '+kg(e.kg)+' কেজি':'৳ '+tk(e.amt)}<button class="alt" onclick="restoreDel('${e.id}')">ফেরত আনুন</button></div>`).join('')||'<div class="row">কিছু নেই</div>')}
+function addL(x={}){const d=document.createElement('div');d.className='ml row';d.innerHTML=`<label>মালের নাম<input class="li" value="${esc(x.item||'')}"></label><label>কেজি<input class="lk" inputmode="decimal" value="${esc(x.kg||'')}"></label><label>দর<input class="lr" inputmode="decimal" value="${esc(x.rate||'')}"></label><label>চালান<select class="ll">${lotOptions(x.lot??$('lot').value)}</select></label>`;$('ml').append(d);d.querySelector('.ll').onchange=live;picker(d.querySelector('.li'),itemNames(),'মাল')}
+function read(){const o={t:tab,date:$('date').value||today()};F[tab].forEach(([k,,x])=>o[k]=x===1?num($(k).value):$(k).value.replace(/\s+/g,' ').trim());if(tab=='buy')o.extras=[...m.querySelectorAll('.xr')].map(d=>({n:d.querySelector('.xn').value.trim()||'অন্য খরচ',a:num(d.querySelector('.xa').value)})).filter(x=>x.a);if(tab=='sale'){const more=[...m.querySelectorAll('.ml')].map(d=>({item:d.querySelector('.li').value.trim()||o.item,kg:num(d.querySelector('.lk').value),rate:num(d.querySelector('.lr').value),lot:d.querySelector('.ll').value})).filter(x=>x.kg&&x.rate);
  if(more.length){o.lines=[{item:o.item,lot:o.lot,kg:o.kg,rate:o.rate},...more];o.kg=o.lines.reduce((a,x)=>a+x.kg,0)}}return o}
 function dups(o){const low=v=>String(v||'').replace(/\s+/g,' ').trim(),out=[],bad=new Set();
  D.filter(e=>e.id!=edit&&e.t==tab&&(tab=='exp'||low(e.party)&&low(e.party)==low(o.party))).forEach(e=>{const w=[];
@@ -139,11 +173,16 @@ function dups(o){const low=v=>String(v||'').replace(/\s+/g,' ').trim(),out=[],ba
  m.querySelectorAll('.bad').forEach(x=>x.classList.remove('bad'));if(out.length)bad.forEach(k=>$(k)&&$(k).classList.add('bad'));
  return out.sort((a,b)=>b.e.date.localeCompare(a.e.date)).slice(0,4).map(x=>x.t)}
 function warn(o){let w=$('warn');if(!w){w=document.createElement('div');w.id='warn';$('live').after(w)}const d=dups(o);w.innerHTML=d.length?'⚠️ <b>আগে তোলা আছে কি না দেখুন</b><br>'+d.map(esc).join('<br>'):''}
-function live(){const o=read();warn(o);$('live').textContent=(tab=='sale'&&o.party?'হিসাবে আগের বাকি: '+tk(bal(D.filter(e=>e.party==o.party&&e.id!=edit&&e.id!=edit+'-old')).c)+'। ':'')+(o.kg?kg(o.kg)+' কেজি = '+ton(o.kg)+'। ':'')+tab=='buy'?`মোট খরচ ${tk(cost(o))}, কেজি প্রতি ${o.kg?(cost(o)/o.kg).toFixed(2):0}`:tab=='sale'?`গড় দর ${o.kg?(goods(o)/o.kg).toFixed(2):0}। মাল ${tk(goods(o))} + লেবার ${tk(labour(o))} − লেস ${tk(o.less)} = ${tk(total(o))}`:''}
+function live(){const o=read();warn(o);if(tab=='sale')stockWarn();$('live').textContent=(tab=='sale'&&o.party?'হিসাবে আগের বাকি: '+tk(bal(D.filter(e=>e.party==o.party&&e.id!=edit&&e.id!=edit+'-old')).c)+'। ':'')+(o.kg?kg(o.kg)+' কেজি = '+ton(o.kg)+'। ':'')+(tab=='buy'?`মোট খরচ ${tk(cost(o))}, কেজি প্রতি ${o.kg?(cost(o)/o.kg).toFixed(2):0}`:tab=='sale'?`গড় দর ${o.kg?(goods(o)/o.kg).toFixed(2):0}। মাল ${tk(goods(o))} + লেবার ${tk(labour(o))} − লেস ${tk(o.less)} = ${tk(total(o))}`:'')}
 function save(){const o=read();
  if((tab!='exp'&&!o.party&&!/মূলধন/.test(o.kind||''))||(('kg' in o)&&!(o.kg&&o.rate&&o.item))||(('amt' in o)&&!o.amt))return alert('নাম, মাল, কেজি, দর বা টাকার ঘর পূরণ করুন');
+ if(o.t=='sale'){const x=shortLot();if(x)return alert(shortText(x));
+  if(!edit&&o.date>=TRACK&&Object.keys(lotStock()).length&&saleRows().some(r=>num(r.k.value)&&!r.l.value)&&!confirm('চালান বাছা হয়নি। পুরানো মাল হলে OK, না হলে Cancel করে চালান বাছুন।'))return}
+ if(o.t=='ret'&&o.kind!='ক্রেতা মাল ফেরত দিল'){const x=lotStock()[o.lot];if(x&&o.kg>x.left+.001)return alert('স্টকে নাই: "'+o.lot+'" চালানে আছে '+kg(x.left)+' কেজি')}
+ if(o.t=='buy'&&!edit){if(!o.lot){if(!confirm('চালানের কোড দেননি। কোড ছাড়া সেভ করলে স্টক মেলানো হবে না। কোড দিতে Cancel চাপুন।'))return}else if(D.some(e=>e.t=='buy'&&e.lot==o.lot)&&!confirm('"'+o.lot+'" নামে আগে কেনা আছে। একই চালানে যোগ হবে?'))return}
  const same=dups(o);if(same.length&&!confirm('⚠️ সাবধান! আগে তোলা হিসাবের সাথে মিলছে:\n\n'+same.join('\n')+'\n\nতবুও কি আবার তুলবেন?\nহ্যাঁ হলে OK, না হলে Cancel'))return;
  const old=D.find(e=>e.id==edit);o.at=old?old.at:new Date().toISOString();
+ if(o.t=='sale'&&!o.no)o.no=+old?.no||maxNo()+1;
  const ref=edit?col.doc(edit):col.doc();if(o.t=='sale'){const od=col.doc(ref.id+'-old');if(o.old)od.set({t:'money',kind:'ক্রেতার সাবেক বাকি',party:o.party,amt:o.old,date:o.date,at:new Date(Date.parse(o.at)-1).toISOString(),note:'বিক্রির সাথে'});else od.delete()}ref.set(o).catch(e=>alert('সেভ হয়নি: '+e.message));edit=null;render();alert('সেভ হয়েছে');if(o.t=='sale')setTimeout(()=>{if(D.some(e=>e.id==ref.id)){memo(ref.id);scrollTo(0,0)}},300)}
 function voice(){let s=en($('v').value).replace(/(\d+(\.\d+)?)\s*লাখ/g,(_,n)=>n*1e5).replace(/(\d+(\.\d+)?)\s*হাজার/g,(_,n)=>n*1e3);
  const a=s.match(/\d+(\.\d+)?/g);$('amt').value=a?a[a.length-1]:'';
@@ -214,7 +253,7 @@ function calc(list){const S={},g=n=>S[n]??={q:0,v:0,out:0},MIX='মিক্স 
  const avg=x=>x&&x.q>0?x.v/x.q:Q?V/Q:0,free=n=>S[n]?S[n].q-S[n].out:0;
  list.filter(sent).forEach(e=>{let need=e.kg;for(const n of [e.item,MIX,...Object.keys(S).sort((a,b)=>free(b)-free(a))]){const take=Math.min(need,free(n));if(take>0){S[n].q-=take;S[n].v-=take*e.rate;need-=take}}});
  list.filter(e=>e.t=='sale').forEach(e=>{less+=e.less||0;split([e]).forEach(l=>{let need=l.kg;for(const n of [l.item,MIX,...Object.keys(S).sort((a,b)=>free(b)-free(a))]){const take=Math.min(need,free(n));if(take>0){S[n].out+=take;cogs+=take*avg(S[n]);need-=take}}
-  short+=need;rev+=Math.floor(l.kg*l.rate)*(l.kg-need)/l.kg})});
+  short+=need;rev+=Math.floor(l.kg*l.rate+1e-6)*(l.kg-need)/l.kg})});
  list.filter(back).forEach(e=>{const x=g(S[e.item]?e.item:MIX),c=avg(x);x.out-=e.kg;cogs-=e.kg*c;rev-=goods(e)});
  return{S,rev,cogs,less,short,exp,profit:rev-cogs-less}}
 function duePage(){m.oninput=null;
@@ -242,7 +281,7 @@ function summary(){m.oninput=null;const C=calc(sorted()),{S,profit,exp}=C;
  Object.entries(S).map(([n,x])=>`<div class="row">${esc(n)}: ${kg(x.q-(x.out||0))} কেজি = ${ton(x.q-(x.out||0))} (গড় কেনা ${x.q?(x.v/x.q).toFixed(2):0})</div>`).join('')+
  `<button onclick="backup()">ব্যাকআপ ফাইল নামান</button><label>ব্যাকআপ থেকে ফিরিয়ে আনুন<input type="file" accept=".json" onchange="restore(this.files[0])"></label><button class="alt" onclick="auth.signOut()">লগআউট</button>`}
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()}
-async function backup(){const P=(await pics().get()).docs.map(d=>({...d.data(),id:d.id,t:'photo'}));dl(new Blob([JSON.stringify([...D,...P])],{type:'application/json'}),'sifa-backup-'+today()+'.json')}
+async function backup(){const P=(await pics().get()).docs.map(d=>({...d.data(),id:d.id,t:'photo'}));dl(new Blob([JSON.stringify([...D,...TRASH,...P])],{type:'application/json'}),'sifa-backup-'+today()+'.json')}
 async function restore(f){try{const l=JSON.parse(await f.text());for(const {id,...e} of l)await (e.t=='photo'?pics().doc(id).set((({t,...x})=>x)(e)):col.doc(id).set(e));alert('ফিরে এসেছে')}catch(x){alert('ফাইলটি পড়া যায়নি')}}
 function memoNo(e){let n=0;for(const x of sorted().filter(x=>x.t=='sale')){n=x.no||n+1;if(x.id==e.id)break}return n}
 function memo(id){const e=D.find(x=>x.id==id),l=sorted(),i=l.indexOf(e),prev=bal(l.slice(0,i).filter(x=>x.party==e.party)).c;
@@ -268,7 +307,7 @@ function memo(id){const e=D.find(x=>x.id==id),l=sorted(),i=l.indexOf(e),prev=bal
  [1,.86,.72,.58,.44].forEach(q=>{g.beginPath();g.ellipse(x+len,y,rx*q,R*q,0,0,7);if(q==1){g.fillStyle='#dcebfb';g.fill()}g.stroke()});g.beginPath();g.ellipse(x+len,y,rx*.3,R*.3,0,0,7);g.fillStyle=N;g.fill()});g.restore();
  box(18,425,764,48,[10,10,0,0],N);[['সংখ্যা',60],['পণ্যের বিবরণ',245],['কেজি',450],['দর',570],['টাকা',705]].forEach(([t,x])=>w(t,x,458,24,'center','#fff','bold'));
  box(18,425,764,B-425,10,null,N);[101,388,514,625].forEach(x=>{g.beginPath();g.moveTo(x,473);g.lineTo(x,B);g.stroke()});
- let y=508;LN.forEach((x,j)=>{w((j+1).toLocaleString('bn-BD'),60,y,25,'center');g.font='25px sans-serif';g.textAlign='left';g.fillStyle='#000';g.fillText(x.item,115,y,260);w(kg(x.kg),500,y,25,'right');w(kg(x.rate),612,y,25,'right');w(tk(Math.floor(x.kg*x.rate)),768,y,25,'right');y+=40});
+ let y=508;LN.forEach((x,j)=>{w((j+1).toLocaleString('bn-BD'),60,y,25,'center');g.font='25px sans-serif';g.textAlign='left';g.fillStyle='#000';g.fillText(x.item,115,y,260);w(kg(x.kg),500,y,25,'right');w(kg(x.rate),612,y,25,'right');w(tk(Math.floor(x.kg*x.rate+1e-6)),768,y,25,'right');y+=40});
  extra.forEach(([k,v])=>{w(k,612,y,23,'right');w(tk(v),768,y,25,'right');y+=40});
  if(e.lines){w('মোট '+kg(e.kg)+' কেজি',115,y,21,'left',N);w('গড় দর '+(goods(e)/e.kg).toFixed(2),115,y+28,21,'left',N)}
  if(deps.length){const top=T0-deps.length*30-10;w('আগের জমা:',115,top,20,'left',N,'bold');deps.forEach((x,j)=>w(dmy(x.date).slice(0,5)+' ৳'+tk(x.amt),115,top+28+j*30,19))}
@@ -282,6 +321,6 @@ function login(){$('n').hidden=true;m.oninput=null;m.innerHTML='<label>ইমে
  const run=f=>auth[f]($('em').value.trim(),$('pw').value).catch(e=>alert(e.message));
  $('in').onclick=()=>run('signInWithEmailAndPassword');$('up').onclick=()=>run('createUserWithEmailAndPassword')}
 auth.onAuthStateChanged(u=>{unsub?.();D=[];if(!u)return login();col=db.collection('users').doc(u.uid).collection('entries');let first=true;
- unsub=col.onSnapshot(s=>{D=s.docs.map(d=>({...d.data(),id:d.id}));D.forEach(e=>{if(e.party)e.party=String(e.party).replace(/\s+/g,' ').trim()});if(first){first=false;render()}else if(!F[tab])render()},e=>alert(e.message))});
+ unsub=col.onSnapshot(s=>{D=s.docs.map(d=>({...d.data(),id:d.id}));D.forEach(e=>{if(e.party)e.party=String(e.party).replace(/\s+/g,' ').trim();fixFirst(e)});TRASH=D.filter(e=>e.del);D=D.filter(e=>!e.del);if(!s.metadata?.fromCache)freezeNos();if(first){first=false;render()}else if(!F[tab])render()},e=>alert(e.message))});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
